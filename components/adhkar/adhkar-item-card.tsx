@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { Bookmark, Check, Copy, ExternalLink, Share2 } from 'lucide-react'
 import type { AdhkarItem } from '@/lib/adhkar/types'
 import { stripAdhkarDiacritics } from '@/lib/adhkar/search'
@@ -21,7 +22,9 @@ export default function AdhkarItemCard({
   onFavorite: () => void
   onNotice: (message: string) => void
 }) {
+  const [expanded, setExpanded] = useState(false)
   const text = showDiacritics ? item.arabicText : stripAdhkarDiacritics(item.arabicText)
+  const canCollapse = text.length > 260
 
   const copyText = async () => {
     try {
@@ -51,21 +54,24 @@ export default function AdhkarItemCard({
       id={`adhkar-item-${item.id}`}
       tabIndex={-1}
       dir="rtl"
-      className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-sm transition md:p-7"
+      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-sm transition md:p-5"
       aria-label={item.title}
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-2">
-          <span className="w-fit rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">{categoryLabel}</span>
-          <h2 className="text-lg font-bold leading-relaxed text-foreground">{item.title}</h2>
+          <span className="w-fit rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">{categoryLabel}</span>
+          <h2 className="text-base font-bold leading-relaxed text-foreground">{item.title}</h2>
         </div>
       </header>
 
-      <p className={`whitespace-pre-line text-pretty leading-[2.1] text-foreground ${textSize === 0 ? 'text-lg md:text-xl' : textSize === 2 ? 'text-2xl md:text-3xl' : 'text-xl md:text-2xl'}`} lang="ar">
+      <p id={`adhkar-text-${item.id}`} className={`whitespace-pre-line text-pretty leading-relaxed text-foreground ${textSize === 0 ? 'text-sm md:text-base' : textSize === 2 ? 'text-xl md:text-2xl' : 'text-base md:text-lg'} ${canCollapse && !expanded ? 'line-clamp-5' : ''}`} lang="ar">
         {text}
       </p>
+      {canCollapse && <button type="button" className="w-fit text-sm font-semibold text-primary underline-offset-4 hover:underline" aria-expanded={expanded} aria-controls={`adhkar-text-${item.id}`} onClick={() => setExpanded(value => !value)}>
+        {expanded ? 'عرض أقل' : 'عرض النص كاملًا'}
+      </button>}
 
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
         <span className="font-semibold text-foreground">المصدر:</span>
         <span>{item.source}</span>
         {item.hadithGrade && <span className="rounded-full bg-muted px-3 py-1">درجة الحديث: {item.hadithGrade}</span>}
@@ -74,7 +80,7 @@ export default function AdhkarItemCard({
       </div>
 
       {(item.explanation || item.virtue) && (
-        <div className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
+        <div className="grid gap-2 border-t border-border pt-3 sm:grid-cols-2">
           {item.explanation && <p className="text-sm leading-relaxed text-muted-foreground"><strong className="text-foreground">المعنى:</strong> {item.explanation}</p>}
           {item.virtue && <p className="text-sm leading-relaxed text-muted-foreground"><strong className="text-foreground">الفضل:</strong> {item.virtue}</p>}
         </div>

@@ -34,7 +34,7 @@ export default function AdhkarExperience({ isAdmin, embedded = false, initialGro
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [visibleCount, setVisibleCount] = useState(6)
   const [showDiacritics, setShowDiacritics] = useState(true)
-  const [textSize, setTextSize] = useState(1)
+  const [textSize, setTextSize] = useState(0)
   const [showDisplaySettings, setShowDisplaySettings] = useState(false)
   const [notice, setNotice] = useState('')
 
