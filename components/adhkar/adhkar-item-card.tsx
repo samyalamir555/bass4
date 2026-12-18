@@ -1,30 +1,24 @@
 'use client'
 
-import { Bookmark, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, Share2 } from 'lucide-react'
+import { Bookmark, Check, Copy, ExternalLink, Share2 } from 'lucide-react'
 import type { AdhkarItem } from '@/lib/adhkar/types'
 import { stripAdhkarDiacritics } from '@/lib/adhkar/search'
 
 export default function AdhkarItemCard({
   item,
   categoryLabel,
-  index,
-  total,
-  active,
   showDiacritics,
+  textSize,
   favorite,
   onFavorite,
-  onNavigate,
   onNotice,
 }: {
   item: AdhkarItem
   categoryLabel: string
-  index: number
-  total: number
-  active: boolean
   showDiacritics: boolean
+  textSize: number
   favorite: boolean
   onFavorite: () => void
-  onNavigate: (index: number) => void
   onNotice: (message: string) => void
 }) {
   const text = showDiacritics ? item.arabicText : stripAdhkarDiacritics(item.arabicText)
@@ -57,18 +51,17 @@ export default function AdhkarItemCard({
       id={`adhkar-item-${item.id}`}
       tabIndex={-1}
       dir="rtl"
-      className={`flex flex-col gap-5 rounded-3xl border bg-card p-5 text-card-foreground shadow-sm transition md:p-7 ${active ? 'border-primary/70 ring-1 ring-primary/30' : 'border-border'}`}
-      aria-label={`${item.title}، ${index + 1} من ${total}`}
+      className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-5 text-card-foreground shadow-sm transition md:p-7"
+      aria-label={item.title}
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <span className="w-fit rounded-full bg-muted px-3 py-1 text-xs font-semibold text-muted-foreground">{categoryLabel}</span>
           <h2 className="text-lg font-bold leading-relaxed text-foreground">{item.title}</h2>
         </div>
-        <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{index + 1} / {total}</span>
       </header>
 
-      <p className="whitespace-pre-line text-pretty font-serif text-xl leading-[2.1] text-foreground md:text-2xl" lang="ar">
+      <p className={`whitespace-pre-line text-pretty leading-[2.1] text-foreground ${textSize === 0 ? 'text-lg md:text-xl' : textSize === 2 ? 'text-2xl md:text-3xl' : 'text-xl md:text-2xl'}`} lang="ar">
         {text}
       </p>
 
@@ -101,14 +94,6 @@ export default function AdhkarItemCard({
             {favorite ? <Check aria-hidden="true" size={16} /> : <Bookmark aria-hidden="true" size={16} />} {favorite ? 'في المفضلة' : 'إضافة للمفضلة'}
           </button>
         </div>
-        <nav className="flex items-center gap-2" aria-label="التنقل بين الأذكار">
-          <button type="button" className="inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40" onClick={() => onNavigate(index - 1)} disabled={index === 0}>
-            <ChevronRight aria-hidden="true" size={17} /> السابق
-          </button>
-          <button type="button" className="inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-muted-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40" onClick={() => onNavigate(index + 1)} disabled={index === total - 1}>
-            التالي <ChevronLeft aria-hidden="true" size={17} />
-          </button>
-        </nav>
       </footer>
     </article>
   )

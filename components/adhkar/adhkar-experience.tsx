@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
-import { ArrowRight, BookHeart, Search, ShieldCheck } from 'lucide-react'
+import { ArrowRight, BookHeart, Minus, Plus, Search, Settings, ShieldCheck } from 'lucide-react'
 import { useSession } from '@/lib/auth-client'
 import AdhkarItemCard from '@/components/adhkar/adhkar-item-card'
 import type { AdhkarCategory, AdhkarResponse } from '@/lib/adhkar/types'
@@ -22,19 +22,20 @@ async function fetchJson<T>(url: string): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export default function AdhkarExperience({ isAdmin }: { isAdmin: boolean }) {
+export default function AdhkarExperience({ isAdmin, embedded = false, initialGroup = 'daily' }: { isAdmin: boolean; embedded?: boolean; initialGroup?: 'daily' | 'duas' | 'all' }) {
   const { data: sessionData } = useSession()
   const user = sessionData?.user
   const { data: favoriteData, mutate: refreshFavorites } = useSWR<{ items: { itemType: string; itemKey: string }[] }>(user ? '/api/favorites' : null, fetchJson)
   const [guestFavorites, setGuestFavorites] = useState<string[]>([])
-  const [group, setGroup] = useState<string>('daily')
-  const [type, setType] = useState<'all' | 'dhikr' | 'dua'>('all')
+  const [group, setGroup] = useState<string>(initialGroup)
+  const [type, setType] = useState<'all' | 'dhikr' | 'dua'>(embedded ? (initialGroup === 'duas' ? 'dua' : 'dhikr') : 'all')
   const [categorySlug, setCategorySlug] = useState('')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const [activeIndex, setActiveIndex] = useState(0)
+  const [visibleCount, setVisibleCount] = useState(6)
   const [showDiacritics, setShowDiacritics] = useState(true)
+  const [textSize, setTextSize] = useState(1)
+  const [showDisplaySettings, setShowDisplaySettings] = useState(false)
   const [notice, setNotice] = useState('')
 
   useEffect(() => {
@@ -72,21 +73,22 @@ export default function AdhkarExperience({ isAdmin }: { isAdmin: boolean }) {
     : guestFavorites, [favoriteData?.items, guestFavorites, user])
 
   const requestUrl = useMemo(() => {
-    const params = new URLSearchParams({ group, page: String(page), limit: '24' })
+    const params = new URLSearchParams({ group, limit: '50' })
     if (type !== 'all') params.set('type', type)
     if (categorySlug) params.set('category', categorySlug)
-    if (debouncedSearch) params.set('q', debouncedSearch)
     if (group === 'favorites') params.set('favorites', favoriteIds.join(','))
     return `/api/adhkar?${params.toString()}`
-  }, [group, page, type, categorySlug, debouncedSearch, favoriteIds])
+  }, [group, type, categorySlug, favoriteIds])
 
   const { data, error, isLoading, mutate } = useSWR<AdhkarResponse>(requestUrl, fetchJson)
   const categories: AdhkarCategory[] = data?.categories ?? []
   const visibleCategories = categories.filter(category => group === 'all' || group === 'favorites' || category.groupSlug === group)
   const items = data?.items ?? []
+  const visibleItems = items.slice(0, visibleCount)
+  const maxVisibleCount = Math.min(50, data?.total ?? items.length)
   const categoryLabels = useMemo(() => new Map(categories.map(category => [category.slug, category.label])), [categories])
 
-  useEffect(() => setActiveIndex(0), [requestUrl])
+  useEffect(() => setVisibleCount(6), [requestUrl])
 
   const notify = (message: string) => {
     setNotice(message)
@@ -96,7 +98,6 @@ export default function AdhkarExperience({ isAdmin }: { isAdmin: boolean }) {
   const changeGroup = (nextGroup: string) => {
     setGroup(nextGroup)
     setCategorySlug('')
-    setPage(1)
     if (nextGroup === 'duas') setType('dua')
     else if (type === 'dua') setType('all')
   }
@@ -130,41 +131,32 @@ export default function AdhkarExperience({ isAdmin }: { isAdmin: boolean }) {
     }
   }
 
-  const navigateToItem = (index: number) => {
-    setActiveIndex(index)
-    document.getElementById(`adhkar-item-${items[index]?.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }
+  const Root = embedded ? 'div' : 'main'
 
   return (
-    <main dir="rtl" className="min-h-dvh bg-background px-4 pb-20 pt-8 text-foreground md:px-8 md:pt-12">
-      <div className="mx-auto flex max-w-6xl flex-col gap-8">
-        <header className="flex flex-col gap-6 border-b border-border pb-7 md:flex-row md:items-end md:justify-between">
+    <Root dir="rtl" className={embedded ? 'flex flex-col gap-6 text-foreground' : 'min-h-dvh bg-background px-4 pb-20 pt-8 text-foreground md:px-8 md:pt-12'}>
+      <div className={embedded ? 'flex flex-col gap-6' : 'mx-auto flex max-w-6xl flex-col gap-8'}>
+        {!embedded && <header className="flex flex-col gap-6 border-b border-border pb-7 md:flex-row md:items-end md:justify-between">
           <div className="flex max-w-3xl flex-col gap-3">
             <Link href="/" className="inline-flex w-fit items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-primary"><ArrowRight aria-hidden="true" size={17} /> العودة إلى بصيرة</Link>
             <p className="text-sm font-bold tracking-wide text-primary">مكتبة بصيرة · القرآن والسنة</p>
             <h1 className="text-balance text-4xl font-bold leading-tight tracking-tight md:text-5xl">الأذكار والأدعية</h1>
-            <p className="max-w-2xl text-pretty leading-relaxed text-muted-foreground">تصفّح التصنيفات، اعثر على النص بالبحث، وارجع إلى مصدره. لا نعرض درجة حديث أو فضلًا إلا إذا أُضيف له توثيق.</p>
+            <p className="max-w-2xl text-pretty leading-relaxed text-muted-foreground">تصفّح الأذكار والأدعية حسب التصنيف، وارجع إلى مصادرها. لا نعرض درجة حديث أو فضلًا إلا إذا أُضيف له توثيق.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 text-sm font-semibold hover:bg-muted"><BookHeart aria-hidden="true" size={17} /> الصفحة الرئيسية</Link>
             {isAdmin && <Link href="/admin/adhkar" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-primary/50 px-4 text-sm font-semibold text-primary hover:bg-muted"><ShieldCheck aria-hidden="true" size={17} /> إدارة المحتوى</Link>}
           </div>
-        </header>
+        </header>}
 
-        <section className="flex flex-col gap-4" aria-label="البحث والتصفية">
-          <label className="relative flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 focus-within:border-primary">
-            <Search aria-hidden="true" size={20} className="shrink-0 text-primary" />
-            <span className="sr-only">البحث في نصوص الأذكار والأدعية والتصنيفات</span>
-            <input className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="ابحث بالنص أو الاسم أو التصنيف أو المصدر" />
-            {search && <button type="button" className="rounded-full px-2 py-1 text-sm text-muted-foreground hover:bg-muted" onClick={() => { setSearch(''); setPage(1) }}>مسح البحث</button>}
-          </label>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="مجموعات المحتوى">
+        <section className="flex flex-col gap-4" aria-label="تصفية الأذكار والأدعية">
+          {!embedded && <div className="flex flex-wrap gap-2" role="group" aria-label="مجموعات المحتوى">
             {groupOptions.map(option => <button key={option.value} type="button" aria-pressed={group === option.value} className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition ${group === option.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground'}`} onClick={() => changeGroup(option.value)}>{option.label}</button>)}
-          </div>
+          </div>}
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-sm font-semibold text-muted-foreground">
               التصنيف
-              <select className="min-h-11 min-w-60 rounded-xl border border-border bg-card px-3 text-foreground" value={categorySlug} onChange={event => { setCategorySlug(event.target.value); setPage(1) }}>
+              <select className="min-h-11 min-w-60 rounded-xl border border-border bg-card px-3 text-foreground" value={categorySlug} onChange={event => setCategorySlug(event.target.value)}>
                 <option value="">كل تصنيفات هذه المجموعة</option>
                 {visibleCategories.map(category => <option key={category.slug} value={category.slug}>{category.label} · {category.itemCount ?? 0}</option>)}
               </select>
@@ -172,8 +164,17 @@ export default function AdhkarExperience({ isAdmin }: { isAdmin: boolean }) {
             <label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm font-semibold">
               <input type="checkbox" checked={showDiacritics} onChange={event => setShowDiacritics(event.target.checked)} /> إظهار التشكيل
             </label>
+            <button type="button" aria-expanded={showDisplaySettings} aria-controls="adhkar-display-settings" onClick={() => setShowDisplaySettings(open => !open)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-muted">
+              <Settings aria-hidden="true" size={17} /> إعدادات العرض
+            </button>
             <span className="pb-2 text-sm text-muted-foreground" aria-live="polite">{data ? `${data.total} نتيجة` : ''}</span>
           </div>
+          {showDisplaySettings && <div id="adhkar-display-settings" className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3" role="group" aria-label="حجم نص الذكر">
+            <span className="text-sm font-semibold">حجم الخط</span>
+            <button type="button" onClick={() => setTextSize(size => Math.max(0, size - 1))} disabled={textSize === 0} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border px-3 text-sm font-semibold hover:bg-muted disabled:opacity-40" aria-label="تصغير الخط"><Minus aria-hidden="true" size={16} /> تصغير</button>
+            <span className="min-w-14 text-center text-sm text-muted-foreground" aria-live="polite">{['صغير', 'متوسط', 'كبير'][textSize]}</span>
+            <button type="button" onClick={() => setTextSize(size => Math.min(2, size + 1))} disabled={textSize === 2} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-border px-3 text-sm font-semibold hover:bg-muted disabled:opacity-40" aria-label="تكبير الخط"><Plus aria-hidden="true" size={16} /> تكبير</button>
+          </div>}
         </section>
 
         {isLoading && <p className="rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground" role="status">جارٍ تحميل المحتوى…</p>}
@@ -182,22 +183,20 @@ export default function AdhkarExperience({ isAdmin }: { isAdmin: boolean }) {
           <section className="flex flex-col items-center gap-3 rounded-3xl border border-dashed border-border bg-card p-8 text-center md:p-12">
             <BookHeart aria-hidden="true" size={30} className="text-primary" />
             <h2 className="text-xl font-bold">لا توجد نصوص مطابقة</h2>
-            <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">جرّب تغيير التصنيف أو البحث. بعض التصنيفات لا تتوفر لها نصوص موثقة بعد، ولن نملأها بتكرار أو نص غير منسوب.</p>
+            <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">جرّب تغيير التصنيف. بعض التصنيفات لا تتوفر لها نصوص موثقة بعد، ولن نملأها بتكرار أو نص غير منسوب.</p>
             {group === 'favorites' && !user && <p className="text-xs text-muted-foreground">مفضلتك محفوظة على هذا الجهاز فقط حتى تسجّل الدخول.</p>}
           </section>
         )}
 
         {items.length > 0 && (
-          <section className="flex flex-col gap-4" aria-label="نتائج الأذكار والأدعية">
-            {items.map((item, index) => <AdhkarItemCard key={item.id} item={item} categoryLabel={categoryLabels.get(item.categorySlug) ?? 'ذكر مأثور'} index={index} total={items.length} active={activeIndex === index} showDiacritics={showDiacritics} favorite={favoriteIds.includes(item.id)} onFavorite={() => void toggleFavorite(item.id)} onNavigate={navigateToItem} onNotice={notify} />)}
+          <section className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="نتائج الأذكار والأدعية">
+            {visibleItems.map(item => <AdhkarItemCard key={item.id} item={item} categoryLabel={categoryLabels.get(item.categorySlug) ?? 'ذكر مأثور'} showDiacritics={showDiacritics} textSize={textSize} favorite={favoriteIds.includes(item.id)} onFavorite={() => void toggleFavorite(item.id)} onNotice={notify} />)}
           </section>
         )}
 
-        {data && (data.page > 1 || data.hasMore) && <nav className="flex items-center justify-center gap-3" aria-label="صفحات النتائج">
-          <button type="button" disabled={page <= 1} onClick={() => { setPage(current => Math.max(1, current - 1)); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className="min-h-11 rounded-full border border-border px-5 font-semibold disabled:opacity-40">السابق</button>
-          <span className="text-sm text-muted-foreground">صفحة {data.page}</span>
-          <button type="button" disabled={!data.hasMore} onClick={() => { setPage(current => current + 1); window.scrollTo({ top: 0, behavior: 'smooth' }) }} className="min-h-11 rounded-full border border-border px-5 font-semibold disabled:opacity-40">التالي</button>
-        </nav>}
+        {visibleCount < maxVisibleCount && <div className="flex justify-center">
+          <button type="button" onClick={() => setVisibleCount(count => Math.min(maxVisibleCount, count + 6))} className="min-h-11 rounded-full border border-primary/50 px-5 text-sm font-semibold text-primary hover:bg-muted" aria-label={`عرض المزيد من ${type === 'dua' ? 'الأدعية' : 'الأذكار'}`}>عرض المزيد</button>
+        </div>}
 
         <footer className="flex flex-wrap items-start gap-3 border-t border-border pt-5 text-sm leading-relaxed text-muted-foreground">
           <ShieldCheck aria-hidden="true" size={18} className="mt-0.5 shrink-0 text-primary" />
@@ -205,6 +204,6 @@ export default function AdhkarExperience({ isAdmin }: { isAdmin: boolean }) {
         </footer>
       </div>
       {notice && <div className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-full border border-border bg-card px-5 py-3 text-sm font-semibold shadow-lg" role="status">{notice}</div>}
-    </main>
+    </Root>
   )
 }
