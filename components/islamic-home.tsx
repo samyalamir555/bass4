@@ -9,6 +9,7 @@ import RamadanSky from '@/components/ramadan-sky'
 import QuranExperience from '@/components/quran/quran-experience'
 import type { QuranLocale } from '@/lib/quran/i18n'
 import type { AdhkarResponse } from '@/lib/adhkar/types'
+import AdhkarExperience from '@/components/adhkar/adhkar-experience'
 import { tasbeehPhrases } from '@/lib/tasbeeh'
 import {
   ArrowLeft, ArrowUp, BookOpen, Bookmark, Check, CloudSun, Compass, Copy,
@@ -56,9 +57,9 @@ const prayerIcons: Record<string, LucideIcon> = {
 }
 const categories = [
   { icon: 'quran', title: 'القرآن الكريم', subtitle: 'اقرأ واستمع مع التفسير', href: '#quran' },
-  { icon: 'adhkar', title: 'الأذكار', subtitle: 'أذكار الصباح والمساء', href: '/adhkar?type=dhikr' },
+  { icon: 'adhkar', title: 'الأذكار', subtitle: 'أذكار الصباح والمساء', href: '#adhkar' },
   { icon: 'prayer', title: 'مواقيت الصلاة', subtitle: 'مواقيت دقيقة حسب مدينتك', href: '#prayer' },
-  { icon: 'duas', title: 'الأدعية', subtitle: 'أدعية مأثورة من القرآن والسنة', href: '/adhkar?type=dua' },
+  { icon: 'duas', title: 'الأدعية', subtitle: 'أدعية مأثورة من القرآن والسنة', href: '#duas' },
   { icon: 'tasbeeh', title: 'السبحة الإلكترونية', subtitle: 'عداد تسبيح بواجهة هادئة', href: '#tasbeeh' },
   { icon: 'stories', title: 'قصص الأنبياء', subtitle: 'كما وردت في القرآن الكريم', href: '#stories' },
   { icon: 'qibla', title: 'اتجاه القبلة', subtitle: 'حدد اتجاه القبلة بدقة', href: '#qibla' },
@@ -148,10 +149,10 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
       .map(item => ({ label: item.title, detail: item.author, href: '#library' }))
     const dhikrResults = (adhkarPreview?.items ?? [])
       .filter(item => normalizeSearch(`${item.title} ${item.arabicText} ${item.source}`).includes(normalizedSearch))
-      .map(item => ({ label: item.title, detail: item.source, href: `/adhkar?type=dhikr&q=${encodeURIComponent(search)}` }))
+      .map(item => ({ label: item.title, detail: item.source, href: `#adhkar` }))
     const duaResults = (duaPreview?.items ?? [])
       .filter(item => normalizeSearch(`${item.title} ${item.arabicText} ${item.source}`).includes(normalizedSearch))
-      .map(item => ({ label: item.title, detail: item.source, href: `/adhkar?type=dua&q=${encodeURIComponent(search)}` }))
+      .map(item => ({ label: item.title, detail: item.source, href: `#duas` }))
     const surahResults = (live?.surahs ?? [])
       .filter(item => normalizeSearch(`${item.name} ${item.englishName}`).includes(normalizedSearch))
       .map(item => ({ label: surahLabel(item.name), detail: `${item.numberOfAyahs} آية`, href: '#quran' }))
@@ -326,7 +327,7 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
             <button type="submit" aria-label="بحث في الموقع"><Search size={20} /></button>
             {normalizedSearch && <div className="hero-search-results" id="site-search-results" role="listbox" aria-label="نتائج البحث">{searchResults.length ? searchResults.map((result, index) => <a href={result.href} role="option" aria-selected={index === 0} key={`${result.href}-${result.label}-${index}`} onClick={() => setSearch('')}><span><strong>{result.label}</strong><small>{result.detail}</small></span><ArrowLeft size={16} /></a>) : <p>لا توجد نتائج مطابقة.</p>}</div>}
           </form>
-          <div className="hero-quick" aria-label="وصول سريع"><a href="#quran"><BookOpen className="icon-green" size={16} />{copy.quran}</a><a href="/adhkar?type=dhikr"><Moon className="icon-olive" size={16} />{copy.adhkar}</a><a href="#prayer"><Landmark className="icon-gold" size={16} />{copy.prayer}</a></div>
+          <div className="hero-quick" aria-label="وصول سريع"><a href="#quran"><BookOpen className="icon-green" size={16} />{copy.quran}</a><a href="#adhkar"><Moon className="icon-olive" size={16} />{copy.adhkar}</a><a href="#prayer"><Landmark className="icon-gold" size={16} />{copy.prayer}</a></div>
         </div>
       </section>
 
@@ -339,10 +340,14 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
         <QuranExperience initialLocale={initialQuranLocale} controlledLocale={language} initialTheme={initialTheme} initialSurah={initialSurah} initialAyah={initialAyah} isAdmin={isAdmin} embedded />
       </section>
 
-      <section className="section adhkar-section" id="adhkar">
-        <SectionTitle icon="adhkar" title="الأذكار" subtitle="نصوص من المكتبة مع مراجعها" />
-        <div className="dhikr-list">{adhkarPreview?.items.map(item => <article className="dhikr-card" key={item.id}><span className="small-tag">{adhkarPreview.categories.find(category => category.slug === item.categorySlug)?.label}</span><h3>{item.arabicText}</h3><div className="card-footer"><span>{item.source}</span><button className="icon-button" aria-label="نسخ الذكر" onClick={() => copyText(item.arabicText)}><Copy size={17} /></button></div></article>)}{!adhkarPreview?.items.length && <p className="empty-state">سيظهر هنا المحتوى المنشور من مكتبة الأذكار.</p>}</div>
-        <a className="button button-outline show-more" href="/adhkar?type=dhikr">استكشف جميع الأذكار <ArrowLeft size={16} /></a>
+      <section className="section adhkar-section" id="adhkar" aria-labelledby="home-adhkar-title">
+        <SectionTitle icon="adhkar" title="الأذكار" subtitle="تصفّح الأذكار اليومية ومواقف الحياة مع مصادرها" id="home-adhkar-title" />
+        <AdhkarExperience isAdmin={isAdmin} embedded initialGroup="all" />
+      </section>
+
+      <section className="section duas-section" id="duas" aria-labelledby="home-duas-title">
+        <SectionTitle icon="duas" title="الأدعية المأثورة" subtitle="أدعية القرآن والسنة مع مصادرها وتوثيقها" id="home-duas-title" />
+        <AdhkarExperience isAdmin={isAdmin} embedded initialGroup="duas" />
       </section>
 
       <section className="section tasbeeh-section" id="tasbeeh">
@@ -373,8 +378,6 @@ export default function IslamicHome({ initialTheme, initialLanguage, initialCoun
       <section className="section library-section" id="library"><SectionTitle icon="library" title="الكتب الإسلامية" subtitle="أمهات كتب التراث الإسلامي" />{search && <p className="search-summary">نتائج البحث عن «{search}» · {filteredBooks.length} كتاب</p>}<div className="book-grid">{filteredBooks.map(book => <article className="book-card" key={book.title}><button className={`bookmark-button ${saved.includes(book.title) ? 'is-saved' : ''}`} aria-label={`${saved.includes(book.title) ? 'إزالة' : 'حفظ'} ${book.title}`} onClick={() => toggleSaved(book.title)}><Bookmark size={18} fill={saved.includes(book.title) ? 'currentColor' : 'none'} /></button><span className="book-icon"><BookOpen className="icon-green" size={24} /></span><div><span className="small-tag">{book.category}</span><h3>{book.title}</h3><strong>{book.author}</strong><p>{book.description}</p></div></article>)}</div>{filteredBooks.length === 0 && <p className="empty-state">لا توجد نتائج مطابقة في المكتبة.</p>}</section>
 
       <section className="section scholars-section"><SectionTitle icon="scholars" title="علماء الأزهر" subtitle="شيوخ وعلماء الأزهر الشريف عبر العصور" /><div className="scholar-grid">{scholars.map(scholar => <article className="scholar-card" key={scholar.name}><span className="initials">{scholar.name.slice(0, 1)}</span><div><h3>{scholar.name}</h3><span className="scholar-years">{scholar.role} · {scholar.years}</span><p>{scholar.bio}</p><button className="text-link" onClick={() => notify(`نبذة تعريفية: ${scholar.bio}`)}>عرض نبذة العالم <ArrowLeft size={14} /></button></div></article>)}</div></section>
-
-      <section className="section duas-section" id="duas"><SectionTitle icon="duas" title="الأدعية المأثورة" subtitle="أدعية من المكتبة مع مراجعها" /><div className="dua-grid">{duaPreview?.items.map(dua => <article className="dua-card" key={dua.id}><span className="small-tag">{duaPreview.categories.find(category => category.slug === dua.categorySlug)?.label}</span><p>{dua.arabicText}</p><div className="card-footer"><span>{dua.source}</span><button className="icon-button" aria-label="نسخ الدعاء" onClick={() => copyText(dua.arabicText)}><Copy size={16} /></button></div></article>)}{!duaPreview?.items.length && <p className="empty-state">سيظهر هنا المحتوى المنشور من مكتبة الأدعية.</p>}</div><a className="button button-outline show-more" href="/adhkar?type=dua">استكشف جميع الأدعية <ArrowLeft size={16} /></a></section>
 
       <section className="section podcasts-section" id="podcasts"><SectionTitle icon="podcasts" title="البودكاست الإسلامي" subtitle="حلقات صوتية متنوعة" /><div className="podcast-grid">{podcasts.map(podcast => <article className="podcast-card" key={podcast.title}><span className="podcast-icon"><Mic2 size={28} /></span><div className="podcast-copy"><h3>{podcast.title}</h3><strong>{podcast.presenter}</strong><p>{podcast.description}</p><span className="podcast-meta">{podcast.tag} · {podcast.duration}</span></div><button className="play-button" aria-label={`تشغيل ${podcast.title}`} onClick={() => notify('لا يتوفر ملف صوتي لهذه الحلقة حاليًا')}><Play size={19} /></button></article>)}</div></section>
 

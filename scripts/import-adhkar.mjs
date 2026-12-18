@@ -45,10 +45,20 @@ function normalizeArabic(value) {
 }
 
 function stripHtml(value) {
-  return typeof value === 'string' ? value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim() : ''
+  return typeof value === 'string' ? value.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim() : ''
+}
+
+function extractSourceReference(item) {
+  const body = item.en?.body ?? ''
+  const match = body.match(/<span[^>]*class=["'][^"']*hisn_english_reference[^"']*["'][^>]*>([\s\S]*?)<\/span>/i)
+  return stripHtml(match?.[1] ?? '')
 }
 
 function extractGrade(source) {
+  if (/\bQuran\s+\d+:\d+/i.test(source)) return 'قرآن كريم'
+  if (/\b(?:Al-)?Bukhari\b/i.test(source)) return 'صحيح — صحيح البخاري'
+  if (/\bMuslim\b/i.test(source)) return 'صحيح — صحيح مسلم'
+  if (/\bSahih\s+(?:At-)?Tirmidhi\b|\bSahih\s+(?:Ibn\s+)?Majah\b/i.test(source)) return 'صحيح — الألباني'
   const knownGrades = [
     [/Sahih Muslim/i, 'صحيح — صحيح مسلم'],
     [/Sahih al-Bukhari/i, 'صحيح — صحيح البخاري'],
@@ -184,22 +194,27 @@ async function main() {
       const hash = createHash('sha256').update(plainText).digest('hex')
       if (uniqueContent.has(hash)) { skipped++; continue }
       uniqueContent.add(hash)
-      const primarySource = stripHtml(item.source?.ar ?? item.source?.en ?? '')
-      const source = primarySource || `حصن المسلم · ${category.label} · ${item.number ?? index + 1}`
+      const primarySource = stripHtml(item.source?.ar ?? item.source?.en ?? '') || extractSourceReference(item)
+      const source = primarySource ? `حصن المسلم · ${primarySource}` : `حصن المسلم · ${category.label} · ${item.number ?? index + 1}`
       const sourceRefUrl = sourceUrl(source, item.slug, item.sourceCategoryNumber ?? category.sourceNumber)
       const itemType = /دعاء|الدعاء/.test(category.label) || category.groupSlug === 'duas' ? 'dua' : 'dhikr'
       const title = stripHtml(item.title?.ar) || `${category.label} · ${item.number ?? index + 1}`
       const repeatCount = Number.isInteger(item.repeatCount) && item.repeatCount > 0 && item.repeatCount <= 1000 ? item.repeatCount : null
       const hadithGrade = extractGrade(primarySource)
       const virtue = stripHtml(item.virtue?.ar) || null
-      const status = primarySource && !/موضوع/.test(hadithGrade ?? '') ? 'published' : 'draft'
+      const status = primarySource && hadithGrade && !/ضعيف|موضوع/.test(hadithGrade) ? 'published' : 'draft'
       const id = randomUUID()
 
       const result = await pool.query(
         `INSERT INTO public.adhkar_items
           (id, content_key, category_slug, item_type, title, arabic_text, plain_text, repeat_count, source, source_url, hadith_grade, explanation, virtue, audio_url, status, sort_order, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, $12, NULL, $13, $14, now(), now())
-         ON CONFLICT (content_key) DO NOTHING`,
+         ON CONFLICT (content_key) DO UPDATE SET
+           source = EXCLUDED.source,
+           source_url = EXCLUDED.source_url,
+           hadith_grade = COALESCE(EXCLUDED.hadith_grade, adhkar_items.hadith_grade),
+           status = CASE WHEN EXCLUDED.status = 'published' THEN 'published' ELSE adhkar_items.status END,
+           updated_at = now()`,
         [id, `hisn:${hash}`, category.slug, itemType, title.slice(0, 160), arabicText.slice(0, 20000), plainText.slice(0, 20000), repeatCount, source.slice(0, 240), sourceRefUrl, hadithGrade, virtue?.slice(0, 4000) ?? null, status, index],
       )
       if (result.rowCount) imported++
